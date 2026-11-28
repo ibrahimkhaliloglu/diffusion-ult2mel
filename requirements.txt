@@ -1,0 +1,10 @@
+torch>=2.0
+numpy
+scipy
+h5py
+soundfile
+opencv-python-headless
+pyyaml
+tqdm
+matplotlib
+huggingface_hub

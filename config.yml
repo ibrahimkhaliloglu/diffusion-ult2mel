@@ -1,0 +1,54 @@
+# All settings in one place. The defaults reproduce the pretrained models in pretrained/.
+
+data:
+  raw_dir: "data/TaL80/core"   # raw TaL80 speakers (only needed for prepare_data.py)
+  h5_dir: "data/h5"            # one preprocessed {speaker}.h5 file per speaker
+  n_lines: 64                  # scan lines per ultrasound frame (TaL80: 64)
+  n_pixels: 842                # pixels per scan line in the raw files (TaL80: 842)
+  n_pixels_reduced: 128        # pixels per scan line after resizing
+  n_melband: 80                # mel bands (HiFi-GAN compatible settings below)
+  sample_rate: 22050
+  n_fft: 1024
+  win_size: 1024
+  fmin: 0.0
+  fmax: 8000.0
+  test_sessions: [4, 14]       # utterances 004_* ... 013_* are the test set
+  val_fraction: 0.1            # fraction of the remaining utterances used for validation
+  seed: 17
+
+model:
+  # Encoder: the 3D CNN of Tóth & Shandiz (2021), applied to a 25-frame window around every frame of a chunk
+  n_frames: 25                 # ultrasound frames per window (centred: 12 before, 12 after); must be time_stride × k
+  conv_filters: [30, 60, 90, 85]
+  kernel_size: 13              # spatial kernel of every conv
+  time_kernel: 5               # the first conv reads 5 frames at a time, with a time stride of 5
+  time_stride: 5
+  dense_units: 500             # size of the per-frame feature vector h that conditions the U-Net
+  dropout_rate: 0.3            # channel dropout (Dropout3d) in the conv stack, dropout after the dense layer
+  # Generator: a 1D U-Net over time (mel bands as channels), trained with flow matching
+  unet_base: 128               # channels at the top level
+  unet_mults: [1, 2, 2]        # channel multiplier per level (each lower level halves the time resolution)
+  unet_n_res: 2                # residual blocks per level
+  unet_attn: true              # self-attention over time at the bottom of the U-Net
+  unet_dropout: 0.1
+  time_dim: 256                # size of the flow-time embedding
+  cond_dropout: 0.1            # training: drop the whole condition with this probability (classifier-free guidance)
+  sigma_min: 0.0001            # flow matching: noise left at t = 1
+  # Sampling (predict.py / evaluate.py; can be overridden there on the command line)
+  steps: 10                    # Euler steps from noise to mel
+  temperature: 0.5             # scale of the starting noise: 0 = deterministic, 1 = full sampling
+  guidance: 2.0                # classifier-free guidance: 1 = off, > 1 follows the ultrasound more strongly
+
+training:
+  chunk: 128                   # target frames per training example (1.57 s)
+  batch_size: 32
+  max_steps: 8000
+  val_every: 250               # steps between validations
+  patience: 8                  # stop after 8 validations without a lower validation loss
+  learning_rate: 0.0002
+  weight_decay: 0.01           # AdamW
+  warmup: 500                  # linear warm-up steps, then cosine decay to 10 % of the learning rate
+  gradient_clip: 1.0
+  ema_decay: 0.999             # validation and the saved model use an exponential moving average of the weights
+  num_workers: 4
+  output_dir: "runs"
